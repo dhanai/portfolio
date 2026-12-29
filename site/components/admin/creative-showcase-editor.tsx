@@ -19,10 +19,12 @@ import { uploadCreativeVideoToBlob } from "@/lib/admin/upload-creative-blob-clie
 import { reorderList } from "@/lib/admin/reorder-list";
 import {
   generateCreativeItemPoster,
+  resolveCreativeVimeo,
   saveCreativeShowcaseItems,
   uploadCreativeItemMedia,
   uploadCreativeItemPoster,
 } from "@/lib/admin/actions";
+import { isVimeoSrc } from "@/lib/vimeo";
 import { DragHandle, useDragReorder } from "@/components/admin/drag-reorder";
 import { FileDropZone } from "@/components/admin/file-drop-zone";
 import { useToast } from "@/components/toast";
@@ -35,9 +37,12 @@ type ModalDraft = {
   media: ItemMedia;
   localSrc: string | null;
   localPoster: string | null;
+  localPreview: string | null;
   pendingVideo: File | null;
   pendingImage: File | null;
   pendingPoster: File | null;
+  pendingPreview: File | null;
+  vimeoInput: string;
   isNew: boolean;
   baseline: string;
 };
@@ -64,7 +69,12 @@ function newItem(): CreativeShowcaseItem {
 function draftSignature(
   draft: Omit<
     ModalDraft,
-    "baseline" | "isNew" | "pendingVideo" | "pendingImage" | "pendingPoster"
+    | "baseline"
+    | "isNew"
+    | "pendingVideo"
+    | "pendingImage"
+    | "pendingPoster"
+    | "pendingPreview"
   >,
 ) {
   return JSON.stringify({
@@ -72,7 +82,14 @@ function draftSignature(
     media: draft.media,
     hasLocal: Boolean(draft.localSrc),
     hasPoster: Boolean(draft.localPoster),
+    hasPreview: Boolean(draft.localPreview),
+    vimeoInput: draft.vimeoInput,
   });
+}
+
+function playableLocalSrc(src: string | null | undefined) {
+  if (!src || isVimeoSrc(src) || src.startsWith("blob:")) return null;
+  return src;
 }
 
 function initMediaByItemId(items: CreativeShowcaseItem[]): Record<string, ItemMedia> {
@@ -101,6 +118,19 @@ function ThumbMedia({
   }
 
   if (type === "video") {
+    if (isVimeoSrc(src)) {
+      if (!poster) {
+        return (
+          <div className="flex h-full w-full items-center justify-center bg-[#0a0a0a] text-[10px] uppercase tracking-wider text-[#525252]">
+            Vimeo
+          </div>
+        );
+      }
+      return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={poster} alt={alt} className="h-full w-full object-cover" />
+      );
+    }
     return (
       <video
         src={src}
@@ -132,6 +162,8 @@ function PieceModal({
   uploadError,
   onProcessMedia,
   onProcessPoster,
+  onProcessPreview,
+  onApplyVimeo,
 }: {
   draft: ModalDraft;
   onChange: (patch: Partial<ModalDraft>) => void;
@@ -144,6 +176,8 @@ function PieceModal({
   uploadError: string | null;
   onProcessMedia: (file: File) => Promise<void>;
   onProcessPoster: (file: File) => Promise<void>;
+  onProcessPreview: (file: File) => Promise<void>;
+  onApplyVimeo: () => Promise<void>;
 }) {
   const titleId = useId();
   const { confirm } = useConfirm();
@@ -151,9 +185,15 @@ function PieceModal({
   const previewRatio = creativeAspectRatio(draft.item);
   const previewLandscape = isLandscapeCreativeItem(draft.item);
   const dirty = draftSignature(draft) !== draft.baseline;
+  const usingVimeo = isVimeoSrc(draft.media.src) || isVimeoSrc(draft.item.src);
   const canSave =
     draft.item.title.trim().length > 0 &&
-    Boolean(previewSrc || draft.pendingImage || draft.pendingVideo) &&
+    Boolean(
+      previewSrc ||
+        draft.pendingImage ||
+        draft.pendingVideo ||
+        usingVimeo,
+    ) &&
     !compressing &&
     !saving;
 
@@ -261,6 +301,32 @@ function PieceModal({
               <p className="mt-2 text-xs text-[#ff453a]">{uploadError}</p>
             )}
           </FileDropZone>
+
+          <div>
+            <span className="text-xs uppercase tracking-wider text-[#737373]">
+              Or paste a Vimeo URL
+            </span>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                value={draft.vimeoInput}
+                onChange={(e) => onChange({ vimeoInput: e.target.value })}
+                placeholder="https://vimeo.com/…"
+                className="min-w-0 flex-1 border border-white/10 bg-[#0a0a0a] px-3 py-3 text-base text-white outline-none focus:border-[#ff453a] sm:py-2 sm:text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => void onApplyVimeo()}
+                disabled={compressing || saving || !draft.vimeoInput.trim()}
+                className="shrink-0 border border-white/15 px-3 py-2 text-xs text-white transition-colors hover:border-white/40 disabled:opacity-40"
+              >
+                Use Vimeo
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[#525252]">
+              Best for longer films. Cards use the poster, and the lightbox
+              plays Vimeo.
+            </p>
+          </div>
 
           <div
             className={
@@ -372,6 +438,41 @@ function PieceModal({
                       className="block w-full text-sm text-[#a3a3a3] file:mr-4 file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-black hover:file:opacity-90 disabled:opacity-50"
                     />
                   </FileDropZone>
+                </div>
+              ) : null}
+
+              {usingVimeo ? (
+                <div>
+                  <span className="text-xs uppercase tracking-wider text-[#737373]">
+                    Hover preview
+                  </span>
+                  <FileDropZone
+                    accept="video/mp4,video/webm,video/quicktime"
+                    disabled={compressing || saving}
+                    onFile={onProcessPreview}
+                    className="mt-1.5 p-3"
+                  >
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void onProcessPreview(file);
+                      }}
+                      disabled={compressing || saving}
+                      aria-label="Hover preview video"
+                      className="block w-full text-sm text-[#a3a3a3] file:mr-4 file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-black hover:file:opacity-90 disabled:opacity-50"
+                    />
+                  </FileDropZone>
+                  <p className="mt-1 text-xs text-[#525252]">
+                    Optional short clip for card hover. Leave empty to keep the
+                    poster still.
+                  </p>
+                  {draft.localPreview || draft.item.previewSrc ? (
+                    <p className="mt-1 text-xs text-[#737373]">
+                      Hover preview ready
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -508,6 +609,8 @@ export function CreativeShowcaseEditor({
       media: { src: "", type: "image" as const },
       localSrc: null,
       localPoster: null,
+      localPreview: null,
+      vimeoInput: "",
     };
     setUploadNote(null);
     setUploadError(null);
@@ -516,6 +619,7 @@ export function CreativeShowcaseEditor({
       pendingVideo: null,
       pendingImage: null,
       pendingPoster: null,
+      pendingPreview: null,
       isNew: true,
       baseline: draftSignature(draftBase),
     });
@@ -528,6 +632,8 @@ export function CreativeShowcaseEditor({
       media: { ...media },
       localSrc: previewByItemId[item.id] ?? null,
       localPoster: null,
+      localPreview: null,
+      vimeoInput: isVimeoSrc(item.src) ? item.src : "",
     };
     setUploadNote(null);
     setUploadError(null);
@@ -536,6 +642,7 @@ export function CreativeShowcaseEditor({
       pendingVideo: null,
       pendingImage: null,
       pendingPoster: null,
+      pendingPreview: null,
       isNew: false,
       baseline: draftSignature(draftBase),
     });
@@ -548,6 +655,9 @@ export function CreativeShowcaseEditor({
     }
     if (modal?.localPoster?.startsWith("blob:")) {
       URL.revokeObjectURL(modal.localPoster);
+    }
+    if (modal?.localPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(modal.localPreview);
     }
     setModal(null);
     setUploadNote(null);
@@ -578,13 +688,17 @@ export function CreativeShowcaseEditor({
           if (prev.localSrc?.startsWith("blob:")) URL.revokeObjectURL(prev.localSrc);
           return {
             ...prev,
-            media: { src: prev.media.src, type: "video" },
+            media: { src: "", type: "video" },
             localSrc,
             pendingVideo: file,
             pendingImage: null,
+            pendingPreview: null,
+            vimeoInput: "",
             item: {
               ...prev.item,
               type: "video",
+              src: "",
+              previewSrc: undefined,
               aspectRatio: detected ?? creativeAspectRatio(prev.item),
             },
           };
@@ -608,13 +722,17 @@ export function CreativeShowcaseEditor({
         if (prev.localSrc?.startsWith("blob:")) URL.revokeObjectURL(prev.localSrc);
         return {
           ...prev,
-          media: { src: prev.media.src, type: "image" },
+          media: { src: "", type: "image" },
           localSrc,
           pendingVideo: null,
           pendingImage: compressed,
+          pendingPreview: null,
+          vimeoInput: "",
           item: {
             ...prev.item,
             type: "image",
+            src: "",
+            previewSrc: undefined,
             aspectRatio: detected ?? creativeAspectRatio(prev.item),
           },
         };
@@ -648,15 +766,83 @@ export function CreativeShowcaseEditor({
     }
   }
 
+  async function processPreviewFile(file: File) {
+    if (!modal) return;
+    if (!file.type.startsWith("video/") && !file.name.match(/\.(mp4|webm|mov)$/i)) {
+      setUploadError("Use MP4, WebM, or MOV for the hover preview");
+      return;
+    }
+    const localPreview = URL.createObjectURL(file);
+    if (modal.localPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(modal.localPreview);
+    }
+    patchModal({ localPreview, pendingPreview: file });
+    setUploadNote(`Hover preview ready (${formatBytes(file.size)})`);
+  }
+
+  async function applyVimeo() {
+    if (!modal) return;
+    const input = modal.vimeoInput.trim();
+    if (!input) {
+      setUploadError("Paste a Vimeo URL");
+      return;
+    }
+
+    setCompressing(true);
+    setUploadError(null);
+    try {
+      const resolved = await resolveCreativeVimeo(modal.item.id, input);
+      if ("error" in resolved) throw new Error(resolved.error);
+
+      const existingLocal =
+        playableLocalSrc(modal.media.src) ||
+        playableLocalSrc(modal.item.previewSrc);
+      setModal((prev) => {
+        if (!prev) return prev;
+        if (prev.localSrc?.startsWith("blob:")) URL.revokeObjectURL(prev.localSrc);
+        return {
+          ...prev,
+          media: { src: resolved.url, type: "video" },
+          localSrc: null,
+          pendingImage: null,
+          pendingPreview: prev.pendingVideo ?? prev.pendingPreview,
+          pendingVideo: null,
+          vimeoInput: resolved.url,
+          item: {
+            ...prev.item,
+            type: "video",
+            src: resolved.url,
+            poster: resolved.poster || prev.item.poster,
+            previewSrc: existingLocal || prev.item.previewSrc,
+            title: prev.item.title.trim() || resolved.title,
+            aspectRatio: resolved.aspectRatio,
+          },
+        };
+      });
+      setUploadNote(
+        resolved.poster
+          ? `Vimeo ready · ${resolved.aspectRatio}`
+          : `Vimeo ready · ${resolved.aspectRatio}. Add a poster if the card looks empty.`,
+      );
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : "Failed to load Vimeo video",
+      );
+    } finally {
+      setCompressing(false);
+    }
+  }
+
   async function saveModal() {
     if (!modal) return;
     const title = modal.item.title.trim();
     const previewSrc = modal.localSrc ?? modal.media.src;
+    const usingVimeo = isVimeoSrc(modal.media.src) || isVimeoSrc(modal.item.src);
     if (!title) {
       setUploadError("Title is required");
       return;
     }
-    if (!previewSrc && !modal.pendingImage && !modal.pendingVideo) {
+    if (!previewSrc && !modal.pendingImage && !modal.pendingVideo && !usingVimeo) {
       setUploadError("Add media before saving this piece");
       return;
     }
@@ -671,10 +857,12 @@ export function CreativeShowcaseEditor({
           : "";
       let type = modal.media.type;
       let poster = modal.item.poster;
+      let previewClip = modal.item.previewSrc;
 
       if (modal.pendingVideo) {
         src = await uploadCreativeVideoToBlob(modal.pendingVideo, modal.item.id);
         type = "video";
+        previewClip = undefined;
       } else if (modal.pendingImage) {
         const formData = new FormData();
         formData.set("itemId", modal.item.id);
@@ -683,6 +871,20 @@ export function CreativeShowcaseEditor({
         if ("error" in uploaded) throw new Error(uploaded.error);
         src = uploaded.url;
         type = uploaded.type;
+        previewClip = undefined;
+      } else if (usingVimeo) {
+        src = modal.item.src || modal.media.src;
+        type = "video";
+      }
+
+      const savedAsVimeo = isVimeoSrc(src);
+      if (savedAsVimeo && modal.pendingPreview) {
+        previewClip = await uploadCreativeVideoToBlob(
+          modal.pendingPreview,
+          `${modal.item.id}-preview`,
+        );
+      } else if (!savedAsVimeo) {
+        previewClip = undefined;
       }
 
       if (modal.pendingPoster) {
@@ -692,7 +894,7 @@ export function CreativeShowcaseEditor({
         const uploaded = await uploadCreativeItemPoster(formData);
         if ("error" in uploaded) throw new Error(uploaded.error);
         poster = uploaded.url;
-      } else if (modal.pendingVideo && src) {
+      } else if (!savedAsVimeo && modal.pendingVideo && src) {
         const generated = await generateCreativeItemPoster(
           modal.item.id,
           src,
@@ -701,6 +903,9 @@ export function CreativeShowcaseEditor({
       }
 
       if (!src) throw new Error("Media upload did not return a URL");
+      if (savedAsVimeo && !poster) {
+        throw new Error("Add a poster for this Vimeo piece");
+      }
 
       const nextItem: CreativeShowcaseItem = {
         ...modal.item,
@@ -709,6 +914,7 @@ export function CreativeShowcaseEditor({
         type,
         src,
         poster,
+        previewSrc: previewClip,
         direction: modal.item.direction?.trim() || undefined,
         hidden: Boolean(modal.item.hidden),
         aspectRatio: creativeAspectRatio(modal.item),
@@ -878,7 +1084,9 @@ export function CreativeShowcaseEditor({
               src: item.src,
               type: item.type,
             };
-            const thumbSrc = previewByItemId[item.id] || media.src || item.src;
+            const thumbSrc = isVimeoSrc(media.src || item.src)
+              ? item.poster || ""
+              : previewByItemId[item.id] || media.src || item.src;
             const landscape = isLandscapeCreativeItem(item);
             return (
               <div
@@ -903,7 +1111,7 @@ export function CreativeShowcaseEditor({
                     style={{ aspectRatio: creativeAspectRatioCss(item) }}
                   >
                     <ThumbMedia
-                      src={thumbSrc}
+                      src={isVimeoSrc(media.src || item.src) ? media.src || item.src : thumbSrc}
                       type={media.type}
                       poster={item.poster}
                       alt={item.alt || item.title}
@@ -923,7 +1131,7 @@ export function CreativeShowcaseEditor({
                       <div className="flex items-center gap-1">
                         {media.type === "video" && (
                           <span className="bg-black/70 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-white">
-                            Video
+                            {isVimeoSrc(media.src || item.src) ? "Vimeo" : "Video"}
                           </span>
                         )}
                         <span className="bg-black/70 px-1.5 py-0.5 text-[9px] tabular-nums text-[#a3a3a3]">
@@ -1004,6 +1212,8 @@ export function CreativeShowcaseEditor({
           uploadError={uploadError}
           onProcessMedia={processMediaFile}
           onProcessPoster={processPosterFile}
+          onProcessPreview={processPreviewFile}
+          onApplyVimeo={applyVimeo}
         />
       )}
     </div>

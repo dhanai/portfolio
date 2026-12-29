@@ -11,6 +11,7 @@ import { isSameJson } from "@/lib/admin/diff";
 import { parseCreativeShowcaseForm } from "@/lib/admin/parse-creative-form";
 import { parseWorkFormData } from "@/lib/admin/parse-work-form";
 import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
+import { isVimeoSrc, parseVimeoUrl } from "@/lib/vimeo";
 
 function slugify(input: string) {
   return input
@@ -80,10 +81,18 @@ function normalizeCreativeShowcaseForSave(
 ): CreativeShowcaseData {
   return {
     ...data,
-    items: data.items.map((item) => ({
-      ...item,
-      aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
-    })),
+    items: data.items.map((item) => {
+      const vimeo = parseVimeoUrl(item.src);
+      const previewSrc = item.previewSrc?.trim() || undefined;
+      return {
+        ...item,
+        type: vimeo ? "video" : item.type,
+        src: vimeo?.url ?? item.src,
+        previewSrc:
+          vimeo && previewSrc && !isVimeoSrc(previewSrc) ? previewSrc : undefined,
+        aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
+      };
+    }),
   };
 }
 
@@ -126,10 +135,20 @@ async function readCreativeShowcaseRaw(): Promise<CreativeShowcaseData> {
           ? defaultCreativeShowcase.subtitle
           : String(parsed.subtitle).trim(),
       items: Array.isArray(parsed.items)
-        ? parsed.items.map((item) => ({
-            ...item,
-            aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
-          }))
+        ? parsed.items.map((item) => {
+            const vimeo = parseVimeoUrl(item.src);
+            const previewSrc = item.previewSrc?.trim() || undefined;
+            return {
+              ...item,
+              type: vimeo ? "video" : item.type,
+              src: vimeo?.url ?? item.src,
+              previewSrc:
+                vimeo && previewSrc && !isVimeoSrc(previewSrc)
+                  ? previewSrc
+                  : undefined,
+              aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
+            };
+          })
         : [],
     };
   } catch {
@@ -222,6 +241,57 @@ export async function uploadCreativeItemPoster(
   } catch (err) {
     return {
       error: err instanceof Error ? err.message : "Failed to upload poster",
+    };
+  }
+}
+
+export async function resolveCreativeVimeo(
+  itemId: string,
+  input: string,
+): Promise<
+  | {
+      url: string;
+      title: string;
+      aspectRatio: CreativeShowcaseData["items"][number]["aspectRatio"];
+      poster?: string;
+    }
+  | { error: string }
+> {
+  await requireAdmin();
+  const id = itemId.trim();
+  if (!id) return { error: "Missing item id" };
+
+  try {
+    const { resolveVimeoVideo } = await import("@/lib/admin/resolve-vimeo");
+    const resolved = await resolveVimeoVideo(input);
+    let poster: string | undefined;
+
+    if (resolved.thumbnail) {
+      const { saveCreativeImage } = await import(
+        "@/lib/admin/upload-creative-media"
+      );
+      const ext = resolved.thumbnailMime.includes("png")
+        ? "png"
+        : resolved.thumbnailMime.includes("webp")
+          ? "webp"
+          : "jpg";
+      const file = new File(
+        [new Uint8Array(resolved.thumbnail)],
+        `${id}-poster.${ext}`,
+        { type: resolved.thumbnailMime },
+      );
+      poster = await saveCreativeImage(file, `${id}-poster`);
+    }
+
+    return {
+      url: resolved.url,
+      title: resolved.title,
+      aspectRatio: resolved.aspectRatio,
+      poster,
+    };
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : "Failed to load Vimeo video",
     };
   }
 }

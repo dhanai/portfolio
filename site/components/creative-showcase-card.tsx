@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { creativeAspectRatioCss } from "@/lib/creative-aspect";
+import {
+  creativeCardImageSrc,
+  creativeHoverVideoSrc,
+} from "@/lib/creative-media";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 const HOVER_DELAY_MS = 200;
@@ -37,8 +41,11 @@ export function CreativeShowcaseCard({
     };
   }, []);
 
+  const hoverSrc = creativeHoverVideoSrc(item);
+  const cardImage = creativeCardImageSrc(item);
+
   function startPreview() {
-    if (!canPreview || item.type !== "video") return;
+    if (!canPreview || !hoverSrc) return;
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
     hoverTimer.current = window.setTimeout(() => setHoverPlay(true), HOVER_DELAY_MS);
   }
@@ -57,10 +64,10 @@ export function CreativeShowcaseCard({
   const media = (
     <>
       {item.type === "video" ? (
-        item.poster ? (
+        cardImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={item.poster}
+            src={cardImage}
             alt={item.alt}
             className="h-full w-full object-cover"
             loading="lazy"
@@ -76,10 +83,10 @@ export function CreativeShowcaseCard({
         />
       )}
 
-      {hoverPlay && item.type === "video" ? (
+      {hoverPlay && hoverSrc ? (
         <video
           className="absolute inset-0 h-full w-full object-cover"
-          src={item.src}
+          src={hoverSrc}
           muted
           loop
           playsInline

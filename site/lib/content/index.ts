@@ -15,6 +15,7 @@ import {
   type CreativeShowcaseItem,
 } from "@/lib/defaults/creative-showcase";
 import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
+import { isVimeoSrc, parseVimeoUrl } from "@/lib/vimeo";
 import type { resumeData as ResumeDataType } from "@/lib/resume-data";
 import { prisma } from "@/lib/prisma";
 
@@ -107,11 +108,15 @@ function normalizeCreativeItem(raw: Record<string, unknown>): CreativeShowcaseIt
     String(raw.title ?? raw.caption ?? "").trim() ||
     String(raw.alt ?? "Creative work");
   const direction = String(raw.direction ?? "").trim() || undefined;
+  const rawSrc = String(raw.src ?? "");
+  const vimeo = parseVimeoUrl(rawSrc);
+  const previewSrc = String(raw.previewSrc ?? "").trim() || undefined;
   return {
     id: String(raw.id ?? `creative-${Math.random().toString(36).slice(2, 9)}`),
-    type: raw.type === "video" ? "video" : "image",
-    src: String(raw.src ?? ""),
+    type: raw.type === "video" || vimeo ? "video" : "image",
+    src: vimeo?.url ?? rawSrc,
     poster: raw.poster ? String(raw.poster) : undefined,
+    previewSrc: vimeo && previewSrc && !isVimeoSrc(previewSrc) ? previewSrc : undefined,
     title,
     direction,
     alt: String(raw.alt ?? title),

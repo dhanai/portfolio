@@ -15,10 +15,12 @@ export const DEFAULT_CREATIVE_ASPECT_RATIO: CreativeAspectRatio = "9:16";
 export type CreativeShowcaseItem = {
   id: string;
   type: "image" | "video";
-  /** Image URL, video URL, or path under /public */
+  /** Image URL, video URL, Vimeo URL, or path under /public */
   src: string;
   /** Video poster frame (optional) */
   poster?: string;
+  /** Short local clip used for hover when src is a Vimeo URL */
+  previewSrc?: string;
   /** Display title on the card */
   title: string;
   /** Concept, direction, and craft notes */

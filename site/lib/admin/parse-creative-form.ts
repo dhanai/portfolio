@@ -1,5 +1,6 @@
 import type { CreativeShowcaseData } from "@/lib/defaults/creative-showcase";
 import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
+import { isVimeoSrc, parseVimeoUrl } from "@/lib/vimeo";
 
 function newId() {
   return `creative-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -33,6 +34,13 @@ export async function parseCreativeShowcaseForm(
     );
     let src = String(formData.get(`${prefix}src`) ?? "").trim();
     let poster = String(formData.get(`${prefix}poster`) ?? "").trim() || undefined;
+    let previewSrc =
+      String(formData.get(`${prefix}previewSrc`) ?? "").trim() || undefined;
+    const vimeo = parseVimeoUrl(src);
+    if (vimeo) {
+      src = vimeo.url;
+      type = "video";
+    }
 
     const mediaFile = formData.get(`${prefix}media`);
     const hasMediaFile = mediaFile instanceof File && mediaFile.size > 0;
@@ -45,6 +53,7 @@ export async function parseCreativeShowcaseForm(
         const uploaded = await saveCreativeMedia(mediaFile, id);
         src = uploaded.url;
         type = uploaded.type;
+        previewSrc = undefined;
       } catch (err) {
         const message =
           err instanceof Error ? err.message : "Failed to upload media";
@@ -83,6 +92,10 @@ export async function parseCreativeShowcaseForm(
       type,
       src,
       poster,
+      previewSrc:
+        parseVimeoUrl(src) && previewSrc && !isVimeoSrc(previewSrc)
+          ? previewSrc
+          : undefined,
       title: itemTitle,
       direction: direction || undefined,
       alt: itemTitle,

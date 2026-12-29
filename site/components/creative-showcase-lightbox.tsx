@@ -7,6 +7,8 @@ import {
   isLandscapeCreativeItem,
 } from "@/lib/creative-aspect";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
+import { isVimeoCreativeItem } from "@/lib/creative-media";
+import { vimeoEmbedUrl } from "@/lib/vimeo";
 
 export function CreativeShowcaseLightbox({
   items,
@@ -50,7 +52,7 @@ export function CreativeShowcaseLightbox({
   }, [index]);
 
   useEffect(() => {
-    if (!item || item.type !== "video") return;
+    if (!item || item.type !== "video" || isVimeoCreativeItem(item)) return;
     const video = videoRef.current;
     if (!video) return;
 
@@ -106,9 +108,22 @@ export function CreativeShowcaseLightbox({
     }
   }
 
+  const vimeoSrc = isVimeoCreativeItem(item)
+    ? vimeoEmbedUrl(item.src, { autoplay: true })
+    : null;
+
   const media = (
     <>
-      {item.type === "video" ? (
+      {vimeoSrc ? (
+        <iframe
+          key={item.id}
+          src={vimeoSrc}
+          className="h-full w-full"
+          allow="autoplay; fullscreen; picture-in-picture"
+          allowFullScreen
+          title={item.alt || item.title || "Vimeo video"}
+        />
+      ) : item.type === "video" ? (
         <video
           key={item.id}
           ref={videoRef}
@@ -135,7 +150,7 @@ export function CreativeShowcaseLightbox({
   );
 
   const muteButton =
-    item.type === "video" ? (
+    item.type === "video" && !vimeoSrc ? (
       <button
         type="button"
         onClick={() => setMuted((value) => !value)}

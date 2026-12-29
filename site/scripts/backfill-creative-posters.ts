@@ -26,6 +26,7 @@ async function main() {
 
   for (const item of data.items) {
     if (item.type !== "video" || item.poster) continue;
+    if (/vimeo\.com/i.test(item.src)) continue;
 
     const video = path.join(dir, `${item.id}.mp4`);
     const frame = path.join(dir, `${item.id}.jpg`);
