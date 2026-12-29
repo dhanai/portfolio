@@ -1,4 +1,5 @@
 import type { CreativeShowcaseData } from "@/lib/defaults/creative-showcase";
+import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
 
 function newId() {
   return `creative-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -27,6 +28,9 @@ export async function parseCreativeShowcaseForm(
     const itemTitle = String(formData.get(`${prefix}title`) ?? "").trim();
     const direction = String(formData.get(`${prefix}direction`) ?? "").trim();
     const hidden = formData.get(`${prefix}hidden`) === "1";
+    const aspectRatio = normalizeCreativeAspectRatio(
+      formData.get(`${prefix}aspectRatio`),
+    );
     let src = String(formData.get(`${prefix}src`) ?? "").trim();
     let poster = String(formData.get(`${prefix}poster`) ?? "").trim() || undefined;
 
@@ -82,6 +86,7 @@ export async function parseCreativeShowcaseForm(
       title: itemTitle,
       direction: direction || undefined,
       alt: itemTitle,
+      aspectRatio,
       ...(hidden ? { hidden: true } : {}),
     });
   }

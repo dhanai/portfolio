@@ -1,13 +1,36 @@
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { getCreativeShowcase, getSiteConfigFromCms } from "@/lib/content";
+import {
+  creativeAspectRatioValue,
+  isLandscapeCreativeItem,
+} from "@/lib/creative-aspect";
+import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 export const runtime = "nodejs";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
 const POSTER_H = 534;
-const POSTER_W = Math.round((POSTER_H * 9) / 16);
+
+function posterFrame(item: CreativeShowcaseItem) {
+  const ratio = creativeAspectRatioValue(item);
+  if (isLandscapeCreativeItem(item) || ratio === 1) {
+    const maxW = 420;
+    const maxH = 280;
+    let width = maxW;
+    let height = Math.round(width / ratio);
+    if (height > maxH) {
+      height = maxH;
+      width = Math.round(height * ratio);
+    }
+    return { width, height };
+  }
+  return {
+    width: Math.round(POSTER_H * ratio),
+    height: POSTER_H,
+  };
+}
 
 async function loadFont(weight: number) {
   const css = await (
@@ -38,16 +61,19 @@ const TILE_GAP = 6;
 type Showcase = Awaited<ReturnType<typeof getCreativeShowcase>>;
 
 async function collectionImage(showcase: Showcase) {
-  const posters = showcase.items
+  const posterItems = showcase.items
     .filter((entry) => !entry.hidden && entry.type === "video" && entry.poster)
-    .slice(0, 3)
-    .map((entry) => entry.poster as string);
-  if (posters.length === 0) return new Response("Not found", { status: 404 });
+    .slice(0, 3);
+  if (posterItems.length === 0) return new Response("Not found", { status: 404 });
 
-  const tileW = Math.floor((WIDTH - TILE_GAP * (posters.length - 1)) / posters.length);
+  const tileW = Math.floor(
+    (WIDTH - TILE_GAP * (posterItems.length - 1)) / posterItems.length,
+  );
   const [config, tiles, fontMedium, fontRegular] = await Promise.all([
     getSiteConfigFromCms(),
-    Promise.all(posters.map((url) => toJpegDataUri(url, HEIGHT * 2))),
+    Promise.all(
+      posterItems.map((entry) => toJpegDataUri(entry.poster as string, HEIGHT * 2)),
+    ),
     loadFont(500),
     loadFont(400),
   ]);
@@ -72,7 +98,15 @@ async function collectionImage(showcase: Showcase) {
             alt=""
             width={tileW}
             height={HEIGHT}
-            style={{ width: tileW, height: HEIGHT, objectFit: "cover" }}
+            style={{
+              width: tileW,
+              height: HEIGHT,
+              objectFit:
+                posterItems[index] && isLandscapeCreativeItem(posterItems[index])
+                  ? "contain"
+                  : "cover",
+              background: "#0a0a0a",
+            }}
           />
         ))}
         <div
@@ -153,6 +187,8 @@ export async function GET(request: Request) {
     loadFont(400),
   ]);
   const credits = (item.direction ?? item.caption ?? "").slice(0, 120);
+  const frame = posterFrame(item);
+  const textWidth = WIDTH - frame.width - 80 - 96;
 
   return new ImageResponse(
     (
@@ -176,7 +212,7 @@ export async function GET(request: Request) {
             inset: 0,
             width: WIDTH,
             height: HEIGHT,
-            objectFit: "cover",
+            objectFit: "contain",
             opacity: 0.32,
           }}
         />
@@ -195,7 +231,7 @@ export async function GET(request: Request) {
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            width: WIDTH - POSTER_W - 80 - 64,
+            width: textWidth,
             padding: "72px 0 72px 80px",
           }}
         >
@@ -251,15 +287,16 @@ export async function GET(request: Request) {
         <img
           src={poster}
           alt=""
-          width={POSTER_W}
-          height={POSTER_H}
+          width={frame.width}
+          height={frame.height}
           style={{
             position: "absolute",
             right: 80,
-            top: (HEIGHT - POSTER_H) / 2,
-            width: POSTER_W,
-            height: POSTER_H,
-            objectFit: "cover",
+            top: (HEIGHT - frame.height) / 2,
+            width: frame.width,
+            height: frame.height,
+            objectFit: "contain",
+            background: "#0a0a0a",
             borderRadius: 14,
             border: "1px solid rgba(255,255,255,0.14)",
           }}

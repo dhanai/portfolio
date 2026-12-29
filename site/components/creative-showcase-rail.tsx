@@ -22,7 +22,7 @@ export function CreativeShowcaseRail({
         <CreativeShowcaseCard
           key={item.id}
           item={item}
-          className="w-[220px] shrink-0 sm:w-[248px] md:w-[272px]"
+          className="h-[391px] w-auto shrink-0 sm:h-[441px] md:h-[484px]"
           href={`/ai?v=${encodeURIComponent(item.id)}`}
         />
       ))}

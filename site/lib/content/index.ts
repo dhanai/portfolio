@@ -14,6 +14,7 @@ import {
   type CreativeShowcaseData,
   type CreativeShowcaseItem,
 } from "@/lib/defaults/creative-showcase";
+import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
 import type { resumeData as ResumeDataType } from "@/lib/resume-data";
 import { prisma } from "@/lib/prisma";
 
@@ -115,6 +116,7 @@ function normalizeCreativeItem(raw: Record<string, unknown>): CreativeShowcaseIt
     direction,
     alt: String(raw.alt ?? title),
     hidden: Boolean(raw.hidden),
+    aspectRatio: normalizeCreativeAspectRatio(raw.aspectRatio),
     caption: raw.caption ? String(raw.caption) : undefined,
   };
 }

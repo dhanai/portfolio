@@ -1,8 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
+import {
+  CREATIVE_ASPECT_RATIOS,
+  DEFAULT_CREATIVE_ASPECT_RATIO,
+  type CreativeShowcaseItem,
+} from "@/lib/defaults/creative-showcase";
+import {
+  creativeAspectRatio,
+  creativeAspectRatioCss,
+  creativeAspectRatioLabel,
+  isLandscapeCreativeItem,
+  normalizeCreativeAspectRatio,
+} from "@/lib/creative-aspect";
 import { compressImageForUpload } from "@/lib/admin/compress-image-client";
+import { detectCreativeAspectRatioFromFile } from "@/lib/admin/detect-creative-aspect";
 import { uploadCreativeVideoToBlob } from "@/lib/admin/upload-creative-blob-client";
 import { reorderList } from "@/lib/admin/reorder-list";
 import {
@@ -45,6 +57,7 @@ function newItem(): CreativeShowcaseItem {
     direction: "",
     alt: "",
     hidden: false,
+    aspectRatio: DEFAULT_CREATIVE_ASPECT_RATIO,
   };
 }
 
@@ -135,6 +148,8 @@ function PieceModal({
   const titleId = useId();
   const { confirm } = useConfirm();
   const previewSrc = draft.localSrc ?? draft.media.src;
+  const previewRatio = creativeAspectRatio(draft.item);
+  const previewLandscape = isLandscapeCreativeItem(draft.item);
   const dirty = draftSignature(draft) !== draft.baseline;
   const canSave =
     draft.item.title.trim().length > 0 &&
@@ -223,7 +238,7 @@ function PieceModal({
             <p className="mb-3 text-sm text-white">
               {previewSrc
                 ? "Replace the video, or drop another file"
-                : "Drop a 9×16 video, or choose a file"}
+                : "Drop a video or image, or choose a file"}
             </p>
             <input
               type="file"
@@ -250,12 +265,19 @@ function PieceModal({
           <div
             className={
               previewSrc
-                ? "grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
+                ? previewLandscape
+                  ? "space-y-4"
+                  : "grid grid-cols-[7.5rem_minmax(0,1fr)] items-start gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
                 : undefined
             }
           >
             {previewSrc ? (
-              <div className="aspect-[9/16] overflow-hidden border border-white/10 bg-[#0a0a0a]">
+              <div
+                className={`overflow-hidden border border-white/10 bg-[#0a0a0a] ${
+                  previewLandscape ? "w-full" : ""
+                }`}
+                style={{ aspectRatio: creativeAspectRatioCss(previewRatio) }}
+              >
                 <ThumbMedia
                   src={previewSrc}
                   type={draft.media.type}
@@ -280,6 +302,34 @@ function PieceModal({
                   placeholder="Campaign or piece title"
                   className="mt-1.5 w-full border border-white/10 bg-[#0a0a0a] px-3 py-3 text-base text-white outline-none focus:border-[#ff453a] sm:py-2 sm:text-sm"
                 />
+              </label>
+
+              <label className="block">
+                <span className="text-xs uppercase tracking-wider text-[#737373]">
+                  Aspect ratio
+                </span>
+                <select
+                  value={previewRatio}
+                  onChange={(e) =>
+                    onChange({
+                      item: {
+                        ...draft.item,
+                        aspectRatio: normalizeCreativeAspectRatio(e.target.value),
+                      },
+                    })
+                  }
+                  className="mt-1.5 w-full border border-white/10 bg-[#0a0a0a] px-3 py-3 text-base text-white outline-none focus:border-[#ff453a] sm:py-2 sm:text-sm"
+                >
+                  {CREATIVE_ASPECT_RATIOS.map((ratio) => (
+                    <option key={ratio} value={ratio}>
+                      {creativeAspectRatioLabel(ratio)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-[#525252]">
+                  Detected from the upload. Override if the frame should read
+                  differently.
+                </p>
               </label>
 
               <label className="block">
@@ -515,37 +565,65 @@ export function CreativeShowcaseEditor({
     setUploadError(null);
     setUploadNote(null);
 
-    if (file.type.startsWith("video/")) {
-      const localSrc = URL.createObjectURL(file);
-      if (modal.localSrc?.startsWith("blob:")) URL.revokeObjectURL(modal.localSrc);
-      patchModal({
-        media: { src: modal.media.src, type: "video" },
-        localSrc,
-        pendingVideo: file,
-        pendingImage: null,
-        item: { ...modal.item, type: "video" },
-      });
-      setUploadNote(`Video ready (${formatBytes(file.size)})`);
-      return;
-    }
-
     setCompressing(true);
     try {
+      if (file.type.startsWith("video/")) {
+        const localSrc = URL.createObjectURL(file);
+        const detected = await detectCreativeAspectRatioFromFile(file);
+        setModal((prev) => {
+          if (!prev) {
+            URL.revokeObjectURL(localSrc);
+            return prev;
+          }
+          if (prev.localSrc?.startsWith("blob:")) URL.revokeObjectURL(prev.localSrc);
+          return {
+            ...prev,
+            media: { src: prev.media.src, type: "video" },
+            localSrc,
+            pendingVideo: file,
+            pendingImage: null,
+            item: {
+              ...prev.item,
+              type: "video",
+              aspectRatio: detected ?? creativeAspectRatio(prev.item),
+            },
+          };
+        });
+        setUploadNote(
+          detected
+            ? `Video ready (${formatBytes(file.size)}) · ${detected}`
+            : `Video ready (${formatBytes(file.size)})`,
+        );
+        return;
+      }
+
       const compressed = await compressImageForUpload(file);
       const localSrc = URL.createObjectURL(compressed);
-      if (modal.localSrc?.startsWith("blob:")) URL.revokeObjectURL(modal.localSrc);
-      patchModal({
-        media: { src: modal.media.src, type: "image" },
-        localSrc,
-        pendingVideo: null,
-        pendingImage: compressed,
-        item: { ...modal.item, type: "image" },
+      const detected = await detectCreativeAspectRatioFromFile(compressed);
+      setModal((prev) => {
+        if (!prev) {
+          URL.revokeObjectURL(localSrc);
+          return prev;
+        }
+        if (prev.localSrc?.startsWith("blob:")) URL.revokeObjectURL(prev.localSrc);
+        return {
+          ...prev,
+          media: { src: prev.media.src, type: "image" },
+          localSrc,
+          pendingVideo: null,
+          pendingImage: compressed,
+          item: {
+            ...prev.item,
+            type: "image",
+            aspectRatio: detected ?? creativeAspectRatio(prev.item),
+          },
+        };
       });
-      setUploadNote(
+      const sizeNote =
         compressed.size < file.size
           ? `Compressed ${formatBytes(file.size)} → ${formatBytes(compressed.size)}`
-          : `Ready (${formatBytes(compressed.size)})`,
-      );
+          : `Ready (${formatBytes(compressed.size)})`;
+      setUploadNote(detected ? `${sizeNote} · ${detected}` : sizeNote);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Compression failed");
     } finally {
@@ -633,6 +711,7 @@ export function CreativeShowcaseEditor({
         poster,
         direction: modal.item.direction?.trim() || undefined,
         hidden: Boolean(modal.item.hidden),
+        aspectRatio: creativeAspectRatio(modal.item),
       };
 
       const previous = itemsRef.current;
@@ -787,7 +866,7 @@ export function CreativeShowcaseEditor({
           <span className="flex h-10 w-10 items-center justify-center border border-white/15 text-white">
             +
           </span>
-          <span className="text-sm text-[#a3a3a3]">Add your first 9×16 piece</span>
+          <span className="text-sm text-[#a3a3a3]">Add your first piece</span>
         </button>
       ) : (
         <div
@@ -800,13 +879,14 @@ export function CreativeShowcaseEditor({
               type: item.type,
             };
             const thumbSrc = previewByItemId[item.id] || media.src || item.src;
+            const landscape = isLandscapeCreativeItem(item);
             return (
               <div
                 key={item.id}
                 role="listitem"
                 className={drag.getRowClassName(
                   index,
-                  `group relative overflow-hidden border border-white/10 bg-[#0a0a0a] ${item.hidden ? "opacity-55" : ""}`,
+                  `group relative self-start overflow-hidden border border-white/10 bg-[#0a0a0a] ${landscape ? "col-span-2" : ""} ${item.hidden ? "opacity-55" : ""}`,
                 )}
                 onDragOver={(event) => drag.handleDragOver(index, event)}
                 onDragLeave={drag.handleDragLeave}
@@ -818,7 +898,10 @@ export function CreativeShowcaseEditor({
                   className="block w-full text-left"
                   aria-label={`Edit ${item.title || `piece ${index + 1}`}`}
                 >
-                  <div className="relative aspect-[9/16]">
+                  <div
+                    className="relative"
+                    style={{ aspectRatio: creativeAspectRatioCss(item) }}
+                  >
                     <ThumbMedia
                       src={thumbSrc}
                       type={media.type}
@@ -895,7 +978,7 @@ export function CreativeShowcaseEditor({
           <button
             type="button"
             onClick={openCreate}
-            className="flex aspect-[9/16] flex-col items-center justify-center gap-2 border border-dashed border-white/15 text-[#525252] transition-colors hover:border-[#ff453a]/50 hover:text-[#a3a3a3]"
+            className="flex min-h-[220px] flex-col items-center justify-center gap-2 border border-dashed border-white/15 text-[#525252] transition-colors hover:border-[#ff453a]/50 hover:text-[#a3a3a3]"
             aria-label="Add piece"
           >
             <span className="text-2xl leading-none">+</span>

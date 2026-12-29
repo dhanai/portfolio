@@ -1,3 +1,17 @@
+export const CREATIVE_ASPECT_RATIOS = [
+  "9:16",
+  "4:5",
+  "1:1",
+  "4:3",
+  "16:9",
+  "21:9",
+  "2.39:1",
+] as const;
+
+export type CreativeAspectRatio = (typeof CREATIVE_ASPECT_RATIOS)[number];
+
+export const DEFAULT_CREATIVE_ASPECT_RATIO: CreativeAspectRatio = "9:16";
+
 export type CreativeShowcaseItem = {
   id: string;
   type: "image" | "video";
@@ -13,6 +27,8 @@ export type CreativeShowcaseItem = {
   alt: string;
   /** When true, kept in CMS but omitted from public /ai and homepage rail */
   hidden?: boolean;
+  /** Frame ratio. Missing values are treated as 9:16. */
+  aspectRatio?: CreativeAspectRatio;
   /** @deprecated Use title + direction */
   caption?: string;
 };

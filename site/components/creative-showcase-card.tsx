@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { creativeAspectRatioCss } from "@/lib/creative-aspect";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 const HOVER_DELAY_MS = 200;
@@ -119,8 +120,11 @@ export function CreativeShowcaseCard({
     </>
   );
 
-  const shellClass = `creative-showcase-card group relative aspect-[9/16] overflow-hidden border border-border bg-[#0a0a0a] ${className}`;
-  const shellStyle = { "--card-accent": "#0A84FF" } as CSSProperties;
+  const shellClass = `creative-showcase-card group relative overflow-hidden border border-border bg-[#0a0a0a] ${className}`;
+  const shellStyle = {
+    "--card-accent": "#0A84FF",
+    aspectRatio: creativeAspectRatioCss(item),
+  } as CSSProperties;
 
   if (onOpen) {
     if (href) {

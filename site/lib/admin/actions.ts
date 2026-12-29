@@ -10,6 +10,7 @@ import type { ActionResult, WorkFormData } from "@/lib/admin/types";
 import { isSameJson } from "@/lib/admin/diff";
 import { parseCreativeShowcaseForm } from "@/lib/admin/parse-creative-form";
 import { parseWorkFormData } from "@/lib/admin/parse-work-form";
+import { normalizeCreativeAspectRatio } from "@/lib/creative-aspect";
 
 function slugify(input: string) {
   return input
@@ -74,18 +75,31 @@ export async function saveResumeContent(data: ResumeContentData): Promise<Action
   return { ok: true as const };
 }
 
+function normalizeCreativeShowcaseForSave(
+  data: CreativeShowcaseData,
+): CreativeShowcaseData {
+  return {
+    ...data,
+    items: data.items.map((item) => ({
+      ...item,
+      aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
+    })),
+  };
+}
+
 export async function saveCreativeShowcase(
   data: CreativeShowcaseData,
 ): Promise<ActionResult> {
   await requireAdmin();
+  const payload = normalizeCreativeShowcaseForSave(data);
   const existing = await prisma.contentBlock.findUnique({ where: { key: "creative" } });
-  if (existing && isSameJson(JSON.parse(existing.data), data)) {
+  if (existing && isSameJson(JSON.parse(existing.data), payload)) {
     return { unchanged: true };
   }
   await prisma.contentBlock.upsert({
     where: { key: "creative" },
-    create: { key: "creative", data: JSON.stringify(data) },
-    update: { data: JSON.stringify(data) },
+    create: { key: "creative", data: JSON.stringify(payload) },
+    update: { data: JSON.stringify(payload) },
   });
   await revalidateAll();
   return { ok: true as const };
@@ -111,7 +125,12 @@ async function readCreativeShowcaseRaw(): Promise<CreativeShowcaseData> {
         parsed.subtitle == null
           ? defaultCreativeShowcase.subtitle
           : String(parsed.subtitle).trim(),
-      items: Array.isArray(parsed.items) ? parsed.items : [],
+      items: Array.isArray(parsed.items)
+        ? parsed.items.map((item) => ({
+            ...item,
+            aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
+          }))
+        : [],
     };
   } catch {
     return defaultCreativeShowcase;

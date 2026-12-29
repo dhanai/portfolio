@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import {
+  creativeAspectRatioCss,
+  creativeAspectRatioValue,
+  isLandscapeCreativeItem,
+} from "@/lib/creative-aspect";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 export function CreativeShowcaseLightbox({
@@ -86,6 +91,9 @@ export function CreativeShowcaseLightbox({
   if (!item) return null;
 
   const hasPrevNext = items.length > 1;
+  const landscape = isLandscapeCreativeItem(item);
+  const ratio = creativeAspectRatioValue(item);
+  const aspectCss = creativeAspectRatioCss(item);
 
   async function copyShareLink() {
     const url = `${window.location.origin}${sharePath}?v=${encodeURIComponent(item.id)}`;
@@ -97,6 +105,116 @@ export function CreativeShowcaseLightbox({
       /* ignore */
     }
   }
+
+  const media = (
+    <>
+      {item.type === "video" ? (
+        <video
+          key={item.id}
+          ref={videoRef}
+          className="h-full w-full object-contain"
+          src={item.src}
+          poster={item.poster}
+          controls
+          playsInline
+          loop
+          autoPlay
+          muted={muted}
+          preload="auto"
+          aria-label={item.alt}
+        />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={item.src}
+          alt={item.alt}
+          className="h-full w-full object-contain"
+        />
+      )}
+    </>
+  );
+
+  const muteButton =
+    item.type === "video" ? (
+      <button
+        type="button"
+        onClick={() => setMuted((value) => !value)}
+        className="absolute bottom-3 left-3 border border-white/15 bg-black/70 px-2.5 py-1.5 text-[10px] uppercase tracking-wider text-white transition-colors hover:border-white/40"
+      >
+        {muted ? "Unmute" : "Mute"}
+      </button>
+    ) : null;
+
+  const details = (
+    <div
+      className={
+        landscape
+          ? "mx-auto min-w-0 w-full max-w-5xl px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] lg:px-0 lg:pt-0 lg:pb-0"
+          : "min-w-0 px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] lg:max-w-md lg:px-0 lg:pt-0 lg:pb-0"
+      }
+    >
+      <p className="label-caps text-[#737373]">
+        {index + 1} / {items.length}
+      </p>
+      <h2
+        id={titleId}
+        className="mt-3 font-display text-2xl font-medium tracking-tight text-white md:text-3xl"
+      >
+        {item.title || "Untitled"}
+      </h2>
+      {item.direction || item.caption ? (
+        <p className="mt-4 text-sm leading-relaxed text-[#a3a3a3]">
+          {item.direction || item.caption}
+        </p>
+      ) : null}
+
+      {hasPrevNext && (
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              onChangeIndex((index - 1 + items.length) % items.length)
+            }
+            className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
+            aria-label="Previous piece"
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeIndex((index + 1) % items.length)}
+            className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
+            aria-label="Next piece"
+          >
+            Next →
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyShareLink()}
+            className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
+          >
+            {copied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+      )}
+
+      {!hasPrevNext && (
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={() => void copyShareLink()}
+            className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
+          >
+            {copied ? "Copied" : "Copy link"}
+          </button>
+        </div>
+      )}
+
+      <p className="mt-5 hidden text-[10px] uppercase tracking-wider text-[#525252] lg:block">
+        Esc to close · arrows to browse
+      </p>
+    </div>
+  );
 
   return (
     <div
@@ -110,7 +228,11 @@ export function CreativeShowcaseLightbox({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex min-h-full flex-col lg:mx-auto lg:h-dvh lg:max-w-6xl lg:min-h-0 lg:flex-row lg:items-center lg:gap-12 lg:px-10"
+        className={
+          landscape
+            ? "relative flex min-h-full flex-col lg:mx-auto lg:h-dvh lg:max-w-6xl lg:justify-center lg:gap-8 lg:px-10 lg:py-12"
+            : "relative flex min-h-full flex-col lg:mx-auto lg:h-dvh lg:max-w-6xl lg:min-h-0 lg:flex-row lg:items-center lg:gap-12 lg:px-10"
+        }
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button
@@ -136,106 +258,37 @@ export function CreativeShowcaseLightbox({
           </svg>
         </button>
 
-        <div className="relative w-full shrink-0 lg:w-[min(49.5dvh,484px)]">
-          <div className="aspect-[9/16] w-full overflow-hidden bg-[#0a0a0a]">
-            {item.type === "video" ? (
-              <video
-                key={item.id}
-                ref={videoRef}
-                className="h-full w-full object-cover"
-                src={item.src}
-                poster={item.poster}
-                controls
-                playsInline
-                loop
-                autoPlay
-                muted={muted}
-                preload="auto"
-                aria-label={item.alt}
-              />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={item.src}
-                alt={item.alt}
-                className="h-full w-full object-cover"
-              />
-            )}
-          </div>
-
-          {item.type === "video" && (
-            <button
-              type="button"
-              onClick={() => setMuted((value) => !value)}
-              className="absolute bottom-3 left-3 border border-white/15 bg-black/70 px-2.5 py-1.5 text-[10px] uppercase tracking-wider text-white transition-colors hover:border-white/40"
+        {landscape ? (
+          <div className="relative mx-auto w-full max-w-5xl shrink-0 px-0 lg:px-0">
+            <div
+              className="relative mx-auto overflow-hidden bg-[#0a0a0a]"
+              style={{
+                aspectRatio: aspectCss,
+                width: `min(100%, calc(min(68dvh, 760px) * ${ratio}))`,
+                maxHeight: "min(68dvh, 760px)",
+              }}
             >
-              {muted ? "Unmute" : "Mute"}
-            </button>
-          )}
-        </div>
-
-        <div className="min-w-0 px-5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] lg:max-w-md lg:px-0 lg:pt-0 lg:pb-0">
-          <p className="label-caps text-[#737373]">
-            {index + 1} / {items.length}
-          </p>
-          <h2
-            id={titleId}
-            className="mt-3 font-display text-2xl font-medium tracking-tight text-white md:text-3xl"
-          >
-            {item.title || "Untitled"}
-          </h2>
-          {item.direction || item.caption ? (
-            <p className="mt-4 text-sm leading-relaxed text-[#a3a3a3]">
-              {item.direction || item.caption}
-            </p>
-          ) : null}
-
-          {hasPrevNext && (
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeIndex((index - 1 + items.length) % items.length)
-                }
-                className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
-                aria-label="Previous piece"
-              >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeIndex((index + 1) % items.length)}
-                className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
-                aria-label="Next piece"
-              >
-                Next →
-              </button>
-              <button
-                type="button"
-                onClick={() => void copyShareLink()}
-                className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
-              >
-                {copied ? "Copied" : "Copy link"}
-              </button>
+              {media}
+              {muteButton}
             </div>
-          )}
-
-          {!hasPrevNext && (
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => void copyShareLink()}
-                className="border border-white/15 px-3 py-2 text-xs text-[#a3a3a3] transition-colors hover:border-white/40 hover:text-white"
-              >
-                {copied ? "Copied" : "Copy link"}
-              </button>
+          </div>
+        ) : (
+          <div className="relative w-full shrink-0 lg:w-auto">
+            <div
+              className="relative mx-auto overflow-hidden bg-[#0a0a0a] lg:mx-0"
+              style={{
+                aspectRatio: aspectCss,
+                width: `min(100%, calc(min(88dvh, 860px) * ${ratio}))`,
+                maxHeight: "min(88dvh, 860px)",
+              }}
+            >
+              {media}
+              {muteButton}
             </div>
-          )}
+          </div>
+        )}
 
-          <p className="mt-5 hidden text-[10px] uppercase tracking-wider text-[#525252] lg:block">
-            Esc to close · arrows to browse
-          </p>
-        </div>
+        {details}
       </div>
     </div>
   );
