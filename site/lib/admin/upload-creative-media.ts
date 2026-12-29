@@ -6,10 +6,13 @@ import {
   getBlobPutAuthOptions,
   hasBlobStorage,
 } from "@/lib/admin/blob-credentials";
+import {
+  MAX_CREATIVE_VIDEO_BYTES,
+  creativeVideoTooLargeMessage,
+} from "@/lib/admin/creative-upload-limits";
 
 const MAX_IMAGE_INPUT = 12 * 1024 * 1024;
 const MAX_IMAGE_OUTPUT = 2 * 1024 * 1024;
-const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 
 const IMAGE_TYPES = new Set([
   "image/jpeg",
@@ -134,8 +137,8 @@ export async function saveCreativeVideo(
   if (!VIDEO_TYPES.has(file.type)) {
     throw new Error("Use MP4, WebM, or MOV for video");
   }
-  if (file.size > MAX_VIDEO_BYTES) {
-    throw new Error("Video must be under 80MB");
+  if (file.size > MAX_CREATIVE_VIDEO_BYTES) {
+    throw new Error(creativeVideoTooLargeMessage());
   }
 
   const buffer = copyBytes(await file.arrayBuffer());

@@ -16,6 +16,11 @@ import {
 import { compressImageForUpload } from "@/lib/admin/compress-image-client";
 import { detectCreativeAspectRatioFromFile } from "@/lib/admin/detect-creative-aspect";
 import { uploadCreativeVideoToBlob } from "@/lib/admin/upload-creative-blob-client";
+import {
+  MAX_CREATIVE_VIDEO_BYTES,
+  MAX_CREATIVE_VIDEO_LABEL,
+  creativeVideoTooLargeMessage,
+} from "@/lib/admin/creative-upload-limits";
 import { reorderList } from "@/lib/admin/reorder-list";
 import {
   generateCreativeItemPoster,
@@ -280,6 +285,10 @@ function PieceModal({
                 ? "Replace the video, or drop another file"
                 : "Drop a video or image, or choose a file"}
             </p>
+            <p className="mb-3 text-xs text-[#525252]">
+              Host the file here if Vimeo will not take it. MP4, WebM, or MOV up
+              to {MAX_CREATIVE_VIDEO_LABEL}.
+            </p>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
@@ -323,8 +332,7 @@ function PieceModal({
               </button>
             </div>
             <p className="mt-1 text-xs text-[#525252]">
-              Best for longer films. Cards use the poster, and the lightbox
-              plays Vimeo.
+              Optional. Cards use the poster, and the lightbox plays Vimeo.
             </p>
           </div>
 
@@ -678,6 +686,9 @@ export function CreativeShowcaseEditor({
     setCompressing(true);
     try {
       if (file.type.startsWith("video/")) {
+        if (file.size > MAX_CREATIVE_VIDEO_BYTES) {
+          throw new Error(creativeVideoTooLargeMessage());
+        }
         const localSrc = URL.createObjectURL(file);
         const detected = await detectCreativeAspectRatioFromFile(file);
         setModal((prev) => {
@@ -770,6 +781,10 @@ export function CreativeShowcaseEditor({
     if (!modal) return;
     if (!file.type.startsWith("video/") && !file.name.match(/\.(mp4|webm|mov)$/i)) {
       setUploadError("Use MP4, WebM, or MOV for the hover preview");
+      return;
+    }
+    if (file.size > MAX_CREATIVE_VIDEO_BYTES) {
+      setUploadError(creativeVideoTooLargeMessage());
       return;
     }
     const localPreview = URL.createObjectURL(file);

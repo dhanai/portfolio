@@ -55,22 +55,31 @@ function frameArgs(input: string, atSeconds: number) {
   ];
 }
 
+async function extractFrame(input: string) {
+  try {
+    return await runFfmpeg(frameArgs(input, 1));
+  } catch {
+    // Clips shorter than the seek point produce no frame.
+    return await runFfmpeg(frameArgs(input, 0));
+  }
+}
+
 /** Grabs a JPEG frame ~1s into a remote video. */
 export async function extractVideoPoster(videoUrl: string): Promise<Buffer> {
-  const res = await fetch(videoUrl);
-  if (!res.ok) throw new Error(`Could not fetch video (${res.status})`);
-
-  const dir = await mkdtemp(path.join(os.tmpdir(), "poster-"));
-  const input = path.join(dir, "input");
   try {
-    await writeFile(input, Buffer.from(await res.arrayBuffer()));
+    // Read the remote file directly so large uploads are not fully buffered.
+    return await extractFrame(videoUrl);
+  } catch {
+    const res = await fetch(videoUrl);
+    if (!res.ok) throw new Error(`Could not fetch video (${res.status})`);
+
+    const dir = await mkdtemp(path.join(os.tmpdir(), "poster-"));
+    const input = path.join(dir, "input");
     try {
-      return await runFfmpeg(frameArgs(input, 1));
-    } catch {
-      // Clips shorter than the seek point produce no frame.
-      return await runFfmpeg(frameArgs(input, 0));
+      await writeFile(input, Buffer.from(await res.arrayBuffer()));
+      return await extractFrame(input);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
     }
-  } finally {
-    await rm(dir, { recursive: true, force: true });
   }
 }

@@ -2,8 +2,7 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth/require-admin";
 import { requireBlobReadWriteToken } from "@/lib/admin/require-blob-token";
-
-const MAX_BYTES = 80 * 1024 * 1024;
+import { MAX_CREATIVE_VIDEO_BYTES } from "@/lib/admin/creative-upload-limits";
 
 const CREATIVE_CONTENT_TYPES = [
   "video/mp4",
@@ -55,7 +54,7 @@ export async function POST(request: Request) {
 
         return {
           allowedContentTypes: CREATIVE_CONTENT_TYPES,
-          maximumSizeInBytes: MAX_BYTES,
+          maximumSizeInBytes: MAX_CREATIVE_VIDEO_BYTES,
           addRandomSuffix: false,
           allowOverwrite: true,
         };

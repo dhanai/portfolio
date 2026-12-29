@@ -1,8 +1,11 @@
 "use client";
 
 import { put } from "@vercel/blob/client";
+import {
+  MAX_CREATIVE_VIDEO_BYTES,
+  creativeVideoTooLargeMessage,
+} from "@/lib/admin/creative-upload-limits";
 
-const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
 const BLOB_UPLOAD_URL = "/api/admin/blob-upload";
 
 const VIDEO_TYPES = new Set([
@@ -79,8 +82,8 @@ export async function uploadCreativeVideoToBlob(
   if (!VIDEO_TYPES.has(file.type) && !file.name.match(/\.(mp4|webm|mov)$/i)) {
     throw new Error("Use MP4, WebM, or MOV for video");
   }
-  if (file.size > MAX_VIDEO_BYTES) {
-    throw new Error("Video must be under 80MB");
+  if (file.size > MAX_CREATIVE_VIDEO_BYTES) {
+    throw new Error(creativeVideoTooLargeMessage());
   }
 
   const pathname = `creative/${slugify(itemId)}${extForVideo(file)}`;
