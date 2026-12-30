@@ -67,6 +67,7 @@ function newItem(): CreativeShowcaseItem {
     direction: "",
     alt: "",
     hidden: false,
+    mature: false,
     aspectRatio: DEFAULT_CREATIVE_ASPECT_RATIO,
   };
 }
@@ -502,6 +503,19 @@ function PieceModal({
               />
               <span className="text-xs text-white">Hide</span>
             </label>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={Boolean(draft.item.mature)}
+                onChange={(e) =>
+                  onChange({
+                    item: { ...draft.item, mature: e.target.checked },
+                  })
+                }
+                className="h-4 w-4 accent-[#ff453a]"
+              />
+              <span className="text-xs text-white">Mature</span>
+            </label>
             {!draft.isNew && onDelete ? (
               <button
                 type="button"
@@ -932,6 +946,7 @@ export function CreativeShowcaseEditor({
         previewSrc: previewClip,
         direction: modal.item.direction?.trim() || undefined,
         hidden: Boolean(modal.item.hidden),
+        mature: Boolean(modal.item.mature),
         aspectRatio: creativeAspectRatio(modal.item),
       };
 
@@ -1133,6 +1148,11 @@ export function CreativeShowcaseEditor({
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-90" />
                     <div className="absolute inset-x-0 bottom-0 p-2.5">
+                      {item.mature ? (
+                        <span className="mb-1 inline-flex bg-black/70 px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-white">
+                          Mature
+                        </span>
+                      ) : null}
                       <p className="truncate text-xs font-medium text-white">
                         {item.title || "Untitled"}
                       </p>

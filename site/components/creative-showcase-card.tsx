@@ -6,6 +6,7 @@ import {
   creativeCardImageSrc,
   creativeHoverVideoSrc,
 } from "@/lib/creative-media";
+import { CreativeMatureChip } from "@/components/creative-mature-chip";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 const HOVER_DELAY_MS = 200;
@@ -101,8 +102,9 @@ export function CreativeShowcaseCard({
         aria-hidden="true"
       />
 
-      {(item.title || item.direction) && (
+      {(item.title || item.direction || item.mature) && (
         <div className="absolute inset-x-0 bottom-0 z-[1] p-4">
+          {item.mature ? <CreativeMatureChip className="mb-1.5" /> : null}
           {item.title ? (
             <p className="text-sm font-medium leading-snug text-[#f5f5f5]">
               {item.title}

@@ -29,6 +29,8 @@ export type CreativeShowcaseItem = {
   alt: string;
   /** When true, kept in CMS but omitted from public /ai and homepage rail */
   hidden?: boolean;
+  /** When true, public cards and the lightbox show a Mature chip */
+  mature?: boolean;
   /** Frame ratio. Missing values are treated as 9:16. */
   aspectRatio?: CreativeAspectRatio;
   /** @deprecated Use title + direction */

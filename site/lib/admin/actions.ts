@@ -90,6 +90,7 @@ function normalizeCreativeShowcaseForSave(
         src: vimeo?.url ?? item.src,
         previewSrc:
           vimeo && previewSrc && !isVimeoSrc(previewSrc) ? previewSrc : undefined,
+        mature: Boolean(item.mature),
         aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
       };
     }),
@@ -146,6 +147,7 @@ async function readCreativeShowcaseRaw(): Promise<CreativeShowcaseData> {
                 vimeo && previewSrc && !isVimeoSrc(previewSrc)
                   ? previewSrc
                   : undefined,
+              mature: Boolean(item.mature),
               aspectRatio: normalizeCreativeAspectRatio(item.aspectRatio),
             };
           })

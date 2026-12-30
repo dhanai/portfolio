@@ -29,6 +29,7 @@ export async function parseCreativeShowcaseForm(
     const itemTitle = String(formData.get(`${prefix}title`) ?? "").trim();
     const direction = String(formData.get(`${prefix}direction`) ?? "").trim();
     const hidden = formData.get(`${prefix}hidden`) === "1";
+    const mature = formData.get(`${prefix}mature`) === "1";
     const aspectRatio = normalizeCreativeAspectRatio(
       formData.get(`${prefix}aspectRatio`),
     );
@@ -101,6 +102,7 @@ export async function parseCreativeShowcaseForm(
       alt: itemTitle,
       aspectRatio,
       ...(hidden ? { hidden: true } : {}),
+      ...(mature ? { mature: true } : {}),
     });
   }
 

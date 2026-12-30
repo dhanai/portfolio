@@ -121,6 +121,7 @@ function normalizeCreativeItem(raw: Record<string, unknown>): CreativeShowcaseIt
     direction,
     alt: String(raw.alt ?? title),
     hidden: Boolean(raw.hidden),
+    mature: Boolean(raw.mature),
     aspectRatio: normalizeCreativeAspectRatio(raw.aspectRatio),
     caption: raw.caption ? String(raw.caption) : undefined,
   };

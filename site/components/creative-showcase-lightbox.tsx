@@ -6,6 +6,7 @@ import {
   creativeAspectRatioValue,
   isLandscapeCreativeItem,
 } from "@/lib/creative-aspect";
+import { CreativeMatureChip } from "@/components/creative-mature-chip";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 import { isVimeoCreativeItem } from "@/lib/creative-media";
 import { vimeoEmbedUrl } from "@/lib/vimeo";
@@ -171,9 +172,10 @@ export function CreativeShowcaseLightbox({
       <p className="label-caps text-[#737373]">
         {index + 1} / {items.length}
       </p>
+      {item.mature ? <CreativeMatureChip className="mt-3" /> : null}
       <h2
         id={titleId}
-        className="mt-3 font-display text-2xl font-medium tracking-tight text-white md:text-3xl"
+        className={`${item.mature ? "mt-2" : "mt-3"} font-display text-2xl font-medium tracking-tight text-white md:text-3xl`}
       >
         {item.title || "Untitled"}
       </h2>
