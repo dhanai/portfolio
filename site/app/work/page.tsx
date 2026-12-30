@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CreativeShowcaseSection } from "@/components/creative-showcase-section";
 import { ProjectCard } from "@/components/project-card";
 import { getCreativeShowcase, getProjects, getSiteConfigFromCms } from "@/lib/content";
+import { withPublicCreativeMedia } from "@/lib/creative-media";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -40,7 +41,7 @@ export default async function WorkPage() {
         </div>
       </div>
 
-      <CreativeShowcaseSection showcase={showcase} />
+      <CreativeShowcaseSection showcase={withPublicCreativeMedia(showcase)} />
     </>
   );
 }

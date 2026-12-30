@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CreativeShowcaseGrid } from "@/components/creative-showcase-grid";
 import { FadeIn } from "@/components/project-card";
 import { getCreativeShowcase, getSiteConfigFromCms } from "@/lib/content";
+import { withPublicCreativeMedia } from "@/lib/creative-media";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -86,7 +87,7 @@ export async function generateMetadata({
 }
 
 export default async function AiPage() {
-  const showcase = await getCreativeShowcase();
+  const showcase = withPublicCreativeMedia(await getCreativeShowcase());
   const hasItems = showcase.enabled && showcase.items.length > 0;
 
   return (

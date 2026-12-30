@@ -7,6 +7,10 @@ import {
   creativeHoverVideoSrc,
 } from "@/lib/creative-media";
 import { CreativeMatureChip } from "@/components/creative-mature-chip";
+import {
+  casualVideoElementProps,
+  preventCasualMediaSave,
+} from "@/lib/creative-download-guard";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 
 const HOVER_DELAY_MS = 200;
@@ -94,6 +98,7 @@ export function CreativeShowcaseCard({
           autoPlay
           preload="none"
           aria-hidden="true"
+          {...casualVideoElementProps}
         />
       ) : null}
 
@@ -129,7 +134,7 @@ export function CreativeShowcaseCard({
     </>
   );
 
-  const shellClass = `creative-showcase-card group relative overflow-hidden border border-border bg-[#0a0a0a] ${className}`;
+  const shellClass = `creative-showcase-card creative-media-protect group relative overflow-hidden border border-border bg-[#0a0a0a] ${className}`;
   const shellStyle = {
     "--card-accent": "#0A84FF",
     aspectRatio: creativeAspectRatioCss(item),
@@ -158,6 +163,8 @@ export function CreativeShowcaseCard({
           className={`${shellClass} block w-full cursor-zoom-in text-left`}
           style={shellStyle}
           aria-label={`Open ${item.title || item.alt || "piece"}`}
+          onContextMenu={preventCasualMediaSave}
+          onDragStart={preventCasualMediaSave}
         >
           {media}
         </a>
@@ -172,6 +179,8 @@ export function CreativeShowcaseCard({
         className={`${shellClass} w-full cursor-zoom-in text-left`}
         style={shellStyle}
         aria-label={`Open ${item.title || item.alt || "piece"}`}
+        onContextMenu={preventCasualMediaSave}
+        onDragStart={preventCasualMediaSave}
       >
         {media}
       </button>
@@ -180,14 +189,27 @@ export function CreativeShowcaseCard({
 
   if (href) {
     return (
-      <a href={href} {...preview} className={`${shellClass} block`} style={shellStyle}>
+      <a
+        href={href}
+        {...preview}
+        className={`${shellClass} block`}
+        style={shellStyle}
+        onContextMenu={preventCasualMediaSave}
+        onDragStart={preventCasualMediaSave}
+      >
         {media}
       </a>
     );
   }
 
   return (
-    <figure className={shellClass} style={shellStyle} {...preview}>
+    <figure
+      className={shellClass}
+      style={shellStyle}
+      {...preview}
+      onContextMenu={preventCasualMediaSave}
+      onDragStart={preventCasualMediaSave}
+    >
       {media}
     </figure>
   );

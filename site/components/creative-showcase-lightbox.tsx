@@ -7,6 +7,10 @@ import {
   isLandscapeCreativeItem,
 } from "@/lib/creative-aspect";
 import { CreativeMatureChip } from "@/components/creative-mature-chip";
+import {
+  casualVideoElementProps,
+  preventCasualMediaSave,
+} from "@/lib/creative-download-guard";
 import type { CreativeShowcaseItem } from "@/lib/defaults/creative-showcase";
 import { isVimeoCreativeItem } from "@/lib/creative-media";
 import { vimeoEmbedUrl } from "@/lib/vimeo";
@@ -138,6 +142,7 @@ export function CreativeShowcaseLightbox({
           muted={muted}
           preload="auto"
           aria-label={item.alt}
+          {...casualVideoElementProps}
         />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
@@ -235,8 +240,10 @@ export function CreativeShowcaseLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-black lg:overflow-hidden"
+      className="creative-media-protect fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-black lg:overflow-hidden"
       role="presentation"
+      onContextMenu={preventCasualMediaSave}
+      onDragStart={preventCasualMediaSave}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

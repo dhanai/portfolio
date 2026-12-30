@@ -37,6 +37,15 @@ body {
   color: #fff;
 }
 
+.creative-media-protect,
+.creative-media-protect video,
+.creative-media-protect img,
+.creative-media-protect iframe {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* subtle grid texture */
 body::before {
   content: "";

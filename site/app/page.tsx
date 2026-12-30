@@ -8,6 +8,7 @@ import {
   getProjects,
   getSiteContent,
 } from "@/lib/content";
+import { withPublicCreativeMedia } from "@/lib/creative-media";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,6 +20,7 @@ export default async function HomePage() {
     getCreativeShowcase(),
     getAboutContent(),
   ]);
+  const publicShowcase = withPublicCreativeMedia(showcase);
 
   return (
     <>
@@ -42,7 +44,7 @@ export default async function HomePage() {
       </section>
 
       <CreativeShowcaseSection
-        showcase={showcase}
+        showcase={publicShowcase}
         className="scroll-mt-24 py-10 md:py-14"
       />
 
